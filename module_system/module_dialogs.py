@@ -7360,6 +7360,27 @@ dialogs = [
 
 #Player lord_talk responses begin
 
+  [anyone|plyr, "lord_talk",
+   [
+     (troop_slot_eq, "$g_talk_troop", slot_troop_occupation, slto_kingdom_hero),
+   ],
+   "[AI] Speak freely.", "lord_pretalk",
+   [
+     (call_script, "script_troop_get_player_relation", "$g_talk_troop"),
+     (assign, reg1, reg0),
+     (assign, reg0, "$g_talk_troop"),
+     (str_store_troop_name, s1, "$g_talk_troop"),
+     (str_store_string, s2, "@npc={reg0}&npcname={s1}&relation={reg1}"),
+     (send_post_message_to_url_advanced,
+      "@http://localhost/dialogue",
+      "@WarbandAI/0.1",
+      s2,
+      "script_warband_ai_http_success",
+      "script_warband_ai_http_failure",
+      1,
+      10),
+   ]],
+
 #Political quests begin
    [anyone|plyr,"lord_talk", [
 	(check_quest_active, "qst_offer_gift"),

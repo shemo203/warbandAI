@@ -43,8 +43,8 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
 
         npcname = payload["npcname"]
         LOGGER.info(
-            "Dialogue request: npcid=%s npcname=%r relation=%s",
-            payload["npcid"],
+            "Dialogue request: npc=%s npcname=%r relation=%s",
+            payload["npc"],
             npcname,
             payload["relation"],
         )
@@ -72,7 +72,7 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _validate_dialogue_payload(payload: dict[str, str]) -> None:
-        required_fields = ("npcid", "npcname", "relation")
+        required_fields = ("npc", "npcname", "relation")
         missing_fields = [field for field in required_fields if field not in payload]
         if missing_fields:
             raise ValueError(f"Missing required field(s): {', '.join(missing_fields)}")

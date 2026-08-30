@@ -28,7 +28,7 @@ class BridgeServerTests(unittest.TestCase):
         request = Request(
             f"{self.base_url}/dialogue",
             data=urlencode(
-                {"npcid": "npc1", "npcname": "Firentis", "relation": "5"}
+                {"npc": "1", "npcname": "Firentis", "relation": "5"}
             ).encode("utf-8"),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             method="POST",
