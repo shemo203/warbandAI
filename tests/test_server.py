@@ -28,15 +28,16 @@ class BridgeServerTests(unittest.TestCase):
         request = Request(
             f"{self.base_url}/dialogue",
             data=urlencode(
-                {"npc_id": "npc_1", "npc_name": "Firentis", "relation": "5"}
+                {"npcid": "npc1", "npcname": "Firentis", "relation": "5"}
             ).encode("utf-8"),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             method="POST",
         )
         with urlopen(request) as response:
+            self.assertEqual(response.headers.get_content_type(), "text/plain")
             self.assertEqual(
-                json.load(response),
-                {"text": "Firentis: WSE2 connection successful."},
+                response.read().decode("utf-8"),
+                "Firentis: WSE2 connection successful.",
             )
 
 

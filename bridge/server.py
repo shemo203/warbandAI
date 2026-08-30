@@ -11,12 +11,12 @@ from urllib.parse import parse_qs
 
 
 HOST = "127.0.0.1"
-PORT = 8765
+PORT = 80
 LOGGER = logging.getLogger("warband_ai.bridge")
 
 
 class BridgeRequestHandler(BaseHTTPRequestHandler):
-    """Handle the bridge API, accepting form data and returning JSON."""
+    """Handle the bridge API, accepting form data and returning HTTP responses."""
 
     server_version = "WarbandAIBridge/0.1"
 
@@ -41,17 +41,20 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
 
-        npc_name = payload["npc_name"]
+        npcname = payload["npcname"]
         LOGGER.info(
-            "Dialogue request: npc_id=%s npc_name=%r relation=%s",
-            payload["npc_id"],
-            npc_name,
+            "Dialogue request: npcid=%s npcname=%r relation=%s",
+            payload["npcid"],
+            npcname,
             payload["relation"],
         )
-        self._send_json(HTTPStatus.OK, {"text": f"{npc_name}: WSE2 connection successful."})
+        self._send_text(HTTPStatus.OK, f"{npcname}: WSE2 connection successful.")
 
     def _read_form_body(self) -> dict[str, str]:
         content_length = self.headers.get("Content-Length")
+        LOGGER.info("Content-Type: %s", self.headers.get("Content-Type"))
+        LOGGER.info("Content-Length: %s", content_length)
+        LOGGER.info("User-Agent: %s", self.headers.get("User-Agent"))
         if content_length is None:
             raise ValueError("Content-Length header is required")
 
@@ -63,22 +66,31 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("Content-Length cannot be negative")
 
         body = self.rfile.read(length).decode("utf-8")
+        LOGGER.info("RAW POST BODY: %s", body)
         parsed = parse_qs(body, keep_blank_values=True, strict_parsing=True)
         return {field: values[0] for field, values in parsed.items()}
 
     @staticmethod
     def _validate_dialogue_payload(payload: dict[str, str]) -> None:
-        required_fields = ("npc_id", "npc_name", "relation")
+        required_fields = ("npcid", "npcname", "relation")
         missing_fields = [field for field in required_fields if field not in payload]
         if missing_fields:
             raise ValueError(f"Missing required field(s): {', '.join(missing_fields)}")
-        if not payload["npc_name"].strip():
-            raise ValueError("npc_name must be a non-empty string")
+        if not payload["npcname"].strip():
+            raise ValueError("npcname must be a non-empty string")
 
     def _send_json(self, status: HTTPStatus, body: dict[str, Any]) -> None:
         encoded = json.dumps(body).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.end_headers()
+        self.wfile.write(encoded)
+
+    def _send_text(self, status: HTTPStatus, body: str) -> None:
+        encoded = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(encoded)))
         self.end_headers()
         self.wfile.write(encoded)

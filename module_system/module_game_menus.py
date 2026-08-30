@@ -3043,9 +3043,9 @@ game_menus = [
        [
          (display_message, "@Sending request to AI bridge..."),
          (send_post_message_to_url_advanced,
-          "@http://127.0.0.1:8765/dialogue",
+          "@http://localhost/dialogue",
           "@WarbandAI/0.1",
-          "@npc_id=test_npc&npc_name=King%20Harlaus&relation=15",
+          "@npcid=testnpc&npcname=Harlaus&relation=15",
           "script_warband_ai_http_success",
           "script_warband_ai_http_failure",
           1,
