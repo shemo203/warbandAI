@@ -9,10 +9,51 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs
 
+if __package__:
+    from .ai import AIBackend, create_backend_from_environment
+else:
+    from ai import AIBackend, create_backend_from_environment
+
 
 HOST = "127.0.0.1"
 PORT = 80
 LOGGER = logging.getLogger("warband_ai.bridge")
+FALLBACK_DIALOGUE = "I have nothing further to say at present."
+
+
+def describe_relation(relation: int) -> str:
+    if relation <= -50:
+        return "hostile"
+    if relation <= -20:
+        return "strongly dislikes you"
+    if relation < 0:
+        return "distrustful"
+    if relation == 0:
+        return "neutral"
+    if relation < 20:
+        return "somewhat favorable"
+    if relation < 50:
+        return "friendly"
+    return "highly favorable"
+
+
+def build_dialogue_prompt(npcname: str, relation: int) -> str:
+    relationship = describe_relation(relation)
+    return (
+        f"You are {npcname}, a noble in Mount & Blade: Warband.\n\n"
+        f"Your relationship with the person speaking to you is {relationship}.\n\n"
+        "Speak naturally as a medieval noble.\n"
+        "Stay completely in character.\n"
+        "Reply with spoken dialogue only.\n"
+        "Use 1 or 2 short sentences, normally no more than 35 words total.\n"
+        "Do not include narration, internal thoughts, markdown, or a character-name "
+        "prefix.\n"
+        "Never mention AI, prompts, games, stats, or numeric relations."
+    )
+
+
+class BridgeHTTPServer(ThreadingHTTPServer):
+    ai_backend: AIBackend
 
 
 class BridgeRequestHandler(BaseHTTPRequestHandler):
@@ -48,7 +89,17 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
             npcname,
             payload["relation"],
         )
-        self._send_text(HTTPStatus.OK, f"{npcname}: WSE2 connection successful.")
+        prompt = build_dialogue_prompt(npcname, int(payload["relation"]))
+        try:
+            dialogue = self.server.ai_backend.generate(prompt)
+        except Exception:
+            LOGGER.exception(
+                "AI generation failed for npc=%s npcname=%r",
+                payload["npc"],
+                npcname,
+            )
+            dialogue = FALLBACK_DIALOGUE
+        self._send_text(HTTPStatus.OK, dialogue)
 
     def _read_form_body(self) -> dict[str, str]:
         content_length = self.headers.get("Content-Length")
@@ -78,6 +129,10 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
             raise ValueError(f"Missing required field(s): {', '.join(missing_fields)}")
         if not payload["npcname"].strip():
             raise ValueError("npcname must be a non-empty string")
+        try:
+            int(payload["relation"])
+        except ValueError as error:
+            raise ValueError("relation must be an integer") from error
 
     def _send_json(self, status: HTTPStatus, body: dict[str, Any]) -> None:
         encoded = json.dumps(body).encode("utf-8")
@@ -100,9 +155,15 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
         LOGGER.info("%s - %s", self.client_address[0], format % args)
 
 
-def create_server(host: str = HOST, port: int = PORT) -> ThreadingHTTPServer:
+def create_server(
+    host: str = HOST,
+    port: int = PORT,
+    backend: AIBackend | None = None,
+) -> BridgeHTTPServer:
     """Create the bridge server, allowing tests to select an ephemeral port."""
-    return ThreadingHTTPServer((host, port), BridgeRequestHandler)
+    server = BridgeHTTPServer((host, port), BridgeRequestHandler)
+    server.ai_backend = backend or create_backend_from_environment()
+    return server
 
 
 def main() -> None:
