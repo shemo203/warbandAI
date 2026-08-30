@@ -1,0 +1,1 @@
+export_dir = "/home/shero/.steam/steam/steamapps/common/MountBlade Warband/Modules/AIMOD/"
